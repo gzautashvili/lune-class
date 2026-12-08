@@ -1,0 +1,45 @@
+import { BooleanInput } from '@angular/cdk/coercion';
+import {
+  booleanAttribute,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+} from '@angular/core';
+import { BrnSelectContent, BrnSelectList } from '@spartan-ng/brain/select';
+import { classes, hlm } from '@spartan-ng/helm/utils';
+import { HlmSelectScrollDown } from './hlm-select-scroll-down';
+import { HlmSelectScrollUp } from './hlm-select-scroll-up';
+
+@Component({
+  selector: 'hlm-select-content',
+  exportAs: 'hlmSelectContent',
+  imports: [HlmSelectScrollUp, HlmSelectScrollDown, BrnSelectList],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [BrnSelectContent],
+  template: `
+    @if (showScroll()) {
+      <hlm-select-scroll-up />
+    }
+
+    <div brnSelectList [class]="_computedListboxClasses()">
+      <ng-content />
+    </div>
+
+    @if (showScroll()) {
+      <hlm-select-scroll-down />
+    }
+  `,
+})
+export class HlmSelectContent {
+  protected readonly _computedListboxClasses = computed(() => hlm('flex flex-col'));
+
+  public readonly showScroll = input<boolean, BooleanInput>(false, { transform: booleanAttribute });
+
+  constructor() {
+    classes(() => [
+      'relative no-scrollbar flex max-h-72 w-(--brn-select-width) min-w-36 flex-col overflow-x-hidden overflow-y-auto rounded-md bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+      this.showScroll() && 'scroll-py-6',
+    ]);
+  }
+}

@@ -1,0 +1,190 @@
+@let u = usage.value();
+@let loading = usage.isLoading();
+<div class="flex flex-col gap-6">
+  <header class="flex flex-col gap-1">
+    <h1 class="text-3xl leading-9">AI usage</h1>
+    <p class="text-sm text-muted-foreground">
+      How much guests and staff use the AI features, and what it costs.
+      {{ monthStart() | restaurantDate: 'MMMM y' }}.
+    </p>
+  </header>
+
+  <section
+    class="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6"
+    aria-label="This month"
+    [attr.aria-busy]="loading"
+  >
+    <div class="flex flex-col gap-1 rounded-xl border bg-card p-5">
+      <h2 class="font-sans text-sm text-muted-foreground">Requests today</h2>
+      @if (loading) {
+        <ng-container *ngTemplateOutlet="tileSkeleton" />
+      } @else {
+        <p class="font-serif text-3xl leading-9">{{ u ? (u.requestsToday | number) : '—' }}</p>
+        <p class="text-xs leading-4 text-muted-foreground">
+          @if (u) {
+            {{ u.conciergeRequestsToday | number }} from the concierge
+          } @else {
+            No usage yet
+          }
+        </p>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1 rounded-xl border bg-card p-5">
+      <h2 class="font-sans text-sm text-muted-foreground">Tokens this month</h2>
+      @if (loading) {
+        <ng-container *ngTemplateOutlet="tileSkeleton" />
+      } @else {
+        <p class="font-serif text-3xl leading-9">{{ u ? compact(u.tokensThisMonth) : '—' }}</p>
+        <p class="text-xs leading-4 text-muted-foreground">
+          @if (u) {
+            in {{ compact(u.inputTokensThisMonth) }} · out {{ compact(u.outputTokensThisMonth) }}
+          } @else {
+            Input and output
+          }
+        </p>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1 rounded-xl border bg-card p-5">
+      <h2 class="font-sans text-sm text-muted-foreground">Cost this month</h2>
+      @if (loading) {
+        <ng-container *ngTemplateOutlet="tileSkeleton" />
+      } @else {
+        <p class="font-serif text-3xl leading-9">
+          {{ u ? (u.costThisMonth | currency: 'USD' : 'symbol' : '1.2-2') : '—' }}
+        </p>
+        <p class="text-xs leading-4 text-muted-foreground">
+          @if (u) {
+            of the {{ u.monthlyBudget | currency: 'USD' : 'symbol' : '1.0-0' }} budget
+          } @else {
+            Against the monthly budget
+          }
+        </p>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1 rounded-xl border bg-card p-5">
+      <h2 class="font-sans text-sm text-muted-foreground">Errors today</h2>
+      @if (loading) {
+        <ng-container *ngTemplateOutlet="tileSkeleton" />
+      } @else {
+        <p class="font-serif text-3xl leading-9">{{ u ? u.errorsToday : '—' }}</p>
+        <p class="text-xs leading-4 text-muted-foreground">
+          {{ u ? (u.errorsNote ?? 'Timeouts and failed answers') : 'Timeouts and failed answers' }}
+        </p>
+      }
+    </div>
+  </section>
+
+  <section class="flex flex-col gap-4 rounded-xl border bg-card p-5" aria-labelledby="per-day">
+    <div class="flex items-center justify-between gap-4">
+      <h2 id="per-day" class="text-xl leading-7">Requests per day</h2>
+      <p class="text-xs leading-4 text-muted-foreground">Last 14 days</p>
+    </div>
+
+    @if (bars().length) {
+      <div class="flex h-48 items-end gap-0.5 border-b" aria-hidden="true">
+        @for (bar of bars(); track bar.day) {
+          <div
+            class="group flex h-full flex-1 items-end"
+            [hlmTooltip]="
+              (bar.start | restaurantDate: 'EEE d MMM') + ': ' + bar.requests + ' requests'
+            "
+          >
+            <div
+              class="w-full rounded-t-[4px] transition-opacity group-hover:opacity-80"
+              [class.bg-brass]="!bar.isToday"
+              [class.bg-primary]="bar.isToday"
+              [style.height.%]="bar.height"
+              [style.min-height.px]="bar.requests ? 2 : 0"
+            ></div>
+          </div>
+        }
+      </div>
+      <div
+        class="flex gap-0.5 text-center text-xs leading-4 text-muted-foreground"
+        aria-hidden="true"
+      >
+        @for (bar of bars(); track bar.day) {
+          <span class="flex-1">{{ bar.start | restaurantDate: 'd' }}</span>
+        }
+      </div>
+      <table class="sr-only">
+        <caption>
+          Requests per day, last 14 days
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Day</th>
+            <th scope="col">Requests</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (bar of bars(); track bar.day) {
+            <tr>
+              <th scope="row">{{ bar.start | restaurantDate: 'EEEE d MMMM' }}</th>
+              <td>{{ bar.requests }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else if (loading) {
+      <hlm-skeleton class="h-52 w-full" />
+    } @else {
+      <app-empty-state icon="lucideChartColumn" heading="No requests yet">
+        <span description>
+          @if (enabled) {
+            When guests and staff use the AI features, their requests show up here day by day.
+          } @else {
+            Coming soon: the AI features arrive in the AI module. Their requests and cost show up
+            here.
+          }
+        </span>
+      </app-empty-state>
+    }
+  </section>
+
+  <div class="overflow-hidden rounded-xl border bg-card">
+    <table class="w-full text-sm leading-5">
+      <caption class="sr-only">
+        Usage by feature this month
+      </caption>
+      <thead class="bg-muted text-left">
+        <tr
+          class="[&>th]:px-4 [&>th]:py-2.5 [&>th]:text-xs [&>th]:leading-4 [&>th]:font-semibold [&>th]:tracking-[0.1em] [&>th]:text-muted-foreground [&>th]:uppercase"
+        >
+          <th scope="col">Feature</th>
+          <th scope="col">Lectures</th>
+          <th scope="col" class="text-right">Requests</th>
+          <th scope="col" class="text-right">Tokens</th>
+          <th scope="col" class="text-right">Cost</th>
+          <th scope="col" class="text-right">Avg time</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y">
+        @for (row of rows(); track row.feature) {
+          <tr class="[&>td]:px-4 [&>td]:py-3">
+            <th scope="row" class="px-4 py-3 text-left font-medium">{{ row.feature }}</th>
+            <td class="text-muted-foreground">{{ row.lectures }}</td>
+            <td class="text-right">{{ row.requests === null ? '—' : (row.requests | number) }}</td>
+            <td class="text-right">{{ row.tokens === null ? '—' : compact(row.tokens) }}</td>
+            <td class="text-right">
+              {{ row.cost === null ? '—' : (row.cost | currency: 'USD' : 'symbol' : '1.2-2') }}
+            </td>
+            <td class="text-right">
+              {{
+                row.averageSeconds === null ? '—' : (row.averageSeconds | number: '1.1-1') + ' s'
+              }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<ng-template #tileSkeleton>
+  <hlm-skeleton class="h-9 w-16" />
+  <hlm-skeleton class="h-4 w-24" />
+</ng-template>

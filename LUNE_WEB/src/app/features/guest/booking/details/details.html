@@ -1,0 +1,198 @@
+<div class="page-container flex flex-col gap-6 pt-6 lg:gap-8 lg:py-12">
+  <app-booking-header [step]="3" heading="Your details">
+    <p class="hidden text-base leading-6 text-muted-foreground lg:block">
+      We send your booking code to this email and use them only for this booking.
+    </p>
+  </app-booking-header>
+
+  <div class="grid items-start gap-6 lg:grid-cols-12">
+    <form
+      id="booking-details"
+      class="flex flex-col gap-5 lg:col-span-8 lg:rounded-xl lg:border lg:bg-card lg:p-6"
+      novalidate
+      (submit)="confirm($event)"
+    >
+      @if (problem(); as problem) {
+        <div hlmAlert variant="destructive">
+          <ng-icon name="lucideCircleAlert" aria-hidden="true" />
+          <h2 hlmAlertTitle>
+            @if (problem.status === 409) {
+              This table can’t be booked
+            } @else {
+              The booking couldn’t be made
+            }
+          </h2>
+          <div hlmAlertDescription>
+            @if (problemErrors().length) {
+              <ul class="list-disc pl-4">
+                @for (error of problemErrors(); track error) {
+                  <li>{{ error }}</li>
+                }
+              </ul>
+            } @else {
+              <p>{{ problemMessage(problem) }}</p>
+            }
+            @if (problem.status === 409 || problem.status === 404) {
+              <a routerLink="/book/table" class="underline underline-offset-2">
+                Choose another table
+              </a>
+            } @else if (problem.status === 400 && !problemErrors().length) {
+              <a routerLink="/book" class="underline underline-offset-2">Pick another time</a>
+            }
+          </div>
+        </div>
+      }
+
+      @if (draft.savedGuest(); as saved) {
+        <div
+          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-muted px-4 py-3 text-sm leading-5"
+        >
+          <p>
+            Welcome back, <span class="font-medium">{{ saved.guestName }}</span>. We filled in your
+            details from last time.
+          </p>
+          <button
+            type="button"
+            class="font-medium underline underline-offset-2 hover:text-foreground/80"
+            (click)="forgetGuest()"
+          >
+            Not you? Clear
+          </button>
+        </div>
+      }
+
+      <div class="grid gap-5 sm:grid-cols-2 sm:gap-x-4">
+        <div class="flex flex-col gap-2 sm:col-span-2">
+          <label hlmLabel for="guest-name">Full name</label>
+          <div class="relative">
+            <ng-icon
+              name="lucideUser"
+              size="16"
+              class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              hlmInput
+              id="guest-name"
+              placeholder="Nino Beridze"
+              type="text"
+              autocomplete="name"
+              class="pl-9"
+              aria-describedby="guest-name-error"
+              [forceInvalid]="
+                detailsForm.guestName().touched() && detailsForm.guestName().invalid()
+              "
+              [formField]="detailsForm.guestName"
+            />
+          </div>
+          <app-field-error [field]="detailsForm.guestName" id="guest-name-error" />
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <label hlmLabel for="guest-phone">Phone</label>
+          <app-phone-input
+            inputId="guest-phone"
+            describedBy="guest-phone-error"
+            [formField]="detailsForm.guestPhone"
+          />
+          <app-field-error [field]="detailsForm.guestPhone" id="guest-phone-error" />
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <label hlmLabel for="guest-email">Email</label>
+          <div class="relative">
+            <ng-icon
+              name="lucideMail"
+              size="16"
+              class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              hlmInput
+              id="guest-email"
+              placeholder="nino@example.com"
+              type="email"
+              autocomplete="email"
+              class="pl-9"
+              aria-describedby="guest-email-error"
+              [forceInvalid]="
+                detailsForm.guestEmail().touched() && detailsForm.guestEmail().invalid()
+              "
+              [formField]="detailsForm.guestEmail"
+            />
+          </div>
+          <app-field-error [field]="detailsForm.guestEmail" id="guest-email-error" />
+        </div>
+
+        <div class="flex flex-col gap-2 sm:col-span-2">
+          <span id="occasion-label" hlmLabel>Occasion (optional)</span>
+          <hlm-toggle-group
+            type="single"
+            variant="outline"
+            spacing="2"
+            class="grid w-full grid-cols-2 sm:flex sm:w-auto"
+            [nullable]="false"
+            [value]="detailsForm.occasion().value()"
+            (valueChange)="selectOccasion($event)"
+            aria-labelledby="occasion-label"
+          >
+            @for (occasion of occasions; track occasion) {
+              <button hlmToggleGroupItem type="button" [value]="occasion">{{ occasion }}</button>
+            }
+          </hlm-toggle-group>
+        </div>
+
+        <div class="flex flex-col gap-2 sm:col-span-2">
+          <label hlmLabel for="guest-note">
+            <span>Note<span class="hidden lg:inline"> for the restaurant</span> (optional)</span>
+          </label>
+          <textarea
+            hlmTextarea
+            id="guest-note"
+            placeholder="A quiet table, please."
+            rows="3"
+            class="min-h-22"
+            aria-describedby="guest-note-hint"
+            [forceInvalid]="detailsForm.note().invalid()"
+            [formField]="detailsForm.note"
+          ></textarea>
+          <p
+            id="guest-note-hint"
+            class="text-xs leading-4"
+            [class]="detailsForm.note().invalid() ? 'text-destructive' : 'text-muted-foreground'"
+          >
+            Up to {{ noteMax }} characters ({{ detailsForm.note().value().length }} used).
+          </p>
+        </div>
+      </div>
+    </form>
+
+    <app-booking-summary class="sticky top-24 hidden lg:col-span-4 lg:block">
+      <ng-container *ngTemplateOutlet="confirmButton; context: { $implicit: true }" />
+      <a hlmBtn variant="ghost" class="w-full" routerLink="/book/table">
+        <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+        Back
+      </a>
+    </app-booking-summary>
+  </div>
+
+  <app-booking-bar [text]="barText()">
+    <ng-container *ngTemplateOutlet="confirmButton" />
+  </app-booking-bar>
+
+  <ng-template #confirmButton let-withIcon>
+    <button
+      hlmBtn
+      size="lg"
+      type="submit"
+      form="booking-details"
+      class="w-full"
+      [disabled]="detailsForm().submitting()"
+    >
+      @if (withIcon) {
+        <ng-icon name="lucideCircleCheck" aria-hidden="true" />
+      }
+      {{ detailsForm().submitting() ? 'Booking…' : 'Confirm booking' }}
+    </button>
+  </ng-template>
+</div>

@@ -1,0 +1,156 @@
+<div class="page-container flex flex-col gap-6 pt-6 lg:gap-8 lg:py-12">
+  <app-booking-header [step]="2" heading="Choose your table">
+    <p class="text-sm leading-5 text-muted-foreground lg:text-base lg:leading-6">
+      <span class="lg:hidden">{{ draft.day() | restaurantDate: 'EEE, d MMM' }}</span>
+      <span class="hidden lg:inline">{{ draft.day() | restaurantDate: 'EEEE, d MMMM' }}</span>
+      · {{ draft.startsAt() | restaurantDate: 'HH:mm' }} · {{ draft.guests() | plural: 'guest' }}
+    </p>
+  </app-booking-header>
+
+  <div class="grid items-start gap-6 lg:grid-cols-12">
+    <section
+      hlmCard
+      aria-labelledby="plan-label"
+      class="gap-4 p-3 lg:col-span-8 lg:p-6"
+      [attr.aria-busy]="tables.isLoading()"
+    >
+      <h2 id="plan-label" class="sr-only">Floor plan</h2>
+
+      <ng-container *ngTemplateOutlet="legend; context: { $implicit: 'hidden lg:flex' }" />
+
+      @if (errorMessage(); as message) {
+        <div hlmAlert variant="destructive">
+          <ng-icon name="lucideInfo" aria-hidden="true" />
+          <h3 hlmAlertTitle>The tables couldn’t be loaded</h3>
+          <p hlmAlertDescription>{{ message }}</p>
+        </div>
+        <div class="flex gap-3">
+          <button hlmBtn variant="outline" (click)="tables.reload()">Try again</button>
+          <a hlmBtn variant="ghost" [routerLink]="draft.basePath()">Pick another time</a>
+        </div>
+      } @else if (tables.value()) {
+        <app-floor-plan
+          class="transition-opacity"
+          [class.opacity-60]="tables.isLoading()"
+          [tables]="spots()"
+          [street]="restaurant.street()"
+          [selectedId]="draft.table()?.tableId ?? null"
+          (selectedIdChange)="selectTable($event)"
+          ariaLabel="Tables in the dining room"
+        />
+
+        @if (freeCount() === 0) {
+          <div hlmAlert>
+            <ng-icon name="lucideInfo" aria-hidden="true" />
+            <h3 hlmAlertTitle>No table is free at this time any more</h3>
+            <p hlmAlertDescription>
+              <a [routerLink]="draft.basePath()" class="underline underline-offset-2"
+                >Pick another time</a
+              >.
+            </p>
+          </div>
+        } @else if (notOffered(); as reason) {
+          <div hlmAlert class="hidden lg:grid">
+            <ng-icon name="lucideInfo" aria-hidden="true" />
+            <h3 hlmAlertTitle>Why some tables are not offered</h3>
+            <p hlmAlertDescription>{{ reason }}</p>
+          </div>
+        }
+      } @else {
+        <div class="h-80 animate-pulse rounded-lg bg-muted" aria-hidden="true"></div>
+      }
+
+      @if (saveProblem(); as problem) {
+        <div hlmAlert variant="destructive" role="alert">
+          <ng-icon name="lucideCircleAlert" aria-hidden="true" />
+          <h3 hlmAlertTitle>The booking couldn’t be changed</h3>
+          <p hlmAlertDescription>{{ problemMessage(problem) }}</p>
+        </div>
+      }
+
+      <p class="sr-only" aria-live="polite">
+        @if (draft.table(); as table) {
+          Table {{ table.number }} chosen.
+        }
+      </p>
+    </section>
+
+    <ng-container *ngTemplateOutlet="legend; context: { $implicit: 'lg:hidden' }" />
+
+    <app-booking-summary class="sticky top-24 hidden lg:col-span-4 lg:block">
+      <ng-container *ngTemplateOutlet="primaryAction" />
+      @if (!draft.original()) {
+        <a hlmBtn variant="ghost" class="w-full" routerLink="/book">
+          <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+          Back
+        </a>
+      }
+    </app-booking-summary>
+  </div>
+
+  <app-booking-bar [text]="barText()">
+    <ng-container *ngTemplateOutlet="primaryAction" />
+  </app-booking-bar>
+
+  <ng-template #legend let-visibility>
+    <ul
+      class="grid grid-cols-2 gap-2 text-xs leading-4 text-muted-foreground lg:gap-5"
+      [class]="visibility"
+      aria-label="Legend"
+    >
+      <li class="flex items-center gap-2">
+        <span
+          class="size-3.5 rounded-full border border-table-free-border bg-table-free lg:size-4"
+          aria-hidden="true"
+        ></span>
+        Free
+      </li>
+      <li class="flex items-center gap-2">
+        <span
+          class="size-3.5 rounded-full border border-primary bg-primary lg:size-4"
+          aria-hidden="true"
+        ></span>
+        Your table
+      </li>
+      <li class="flex items-center gap-2">
+        <span
+          class="size-3.5 rounded-full border border-border bg-table-taken lg:size-4"
+          aria-hidden="true"
+        ></span>
+        Booked
+      </li>
+      <li class="flex items-center gap-2">
+        <span
+          class="size-3.5 rounded-full border border-dashed border-muted-foreground bg-card lg:size-4"
+          aria-hidden="true"
+        ></span>
+        <span
+          >Not for {{ draft.guests()
+          }}<span class="hidden lg:inline"
+            >&nbsp;{{ draft.guests() === 1 ? 'guest' : 'guests' }}</span
+          >&nbsp;· closed</span
+        >
+      </li>
+    </ul>
+  </ng-template>
+
+  <ng-template #primaryAction>
+    @if (draft.original()) {
+      <button
+        hlmBtn
+        size="lg"
+        class="w-full"
+        [disabled]="!draft.table() || !draft.changed() || saving()"
+        (click)="save()"
+      >
+        <ng-icon name="lucideCircleCheck" aria-hidden="true" />
+        {{ saving() ? 'Saving…' : 'Save changes' }}
+      </button>
+    } @else {
+      <button hlmBtn size="lg" class="w-full" [disabled]="!draft.table()" (click)="continue()">
+        Continue
+        <ng-icon name="lucideArrowRight" aria-hidden="true" />
+      </button>
+    }
+  </ng-template>
+</div>

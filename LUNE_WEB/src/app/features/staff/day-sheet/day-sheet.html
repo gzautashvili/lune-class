@@ -1,0 +1,417 @@
+@let dayLabel = dayStart() | restaurantDate: 'EEEE, d MMMM';
+<div class="flex flex-col gap-6">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div class="flex flex-col gap-1.5">
+      <p class="eyebrow">Day sheet</p>
+      <div class="flex flex-wrap items-center gap-3">
+        <h1 class="text-[2.5rem] leading-12 tracking-[-0.5px]">
+          {{ dayLabel }}
+        </h1>
+        <span hlmBadge [variant]="isToday() ? 'default' : 'secondary'">{{ dayBadge() }}</span>
+      </div>
+      <p class="text-sm text-muted-foreground">
+        {{ dayStart() | restaurantDate: 'y' }}
+        @if (restaurant.openingHours(); as hours) {
+          · open {{ hours }}
+        }
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-4">
+      <div class="flex items-center gap-2">
+        @if (!isToday()) {
+          <button hlmBtn variant="ghost" type="button" (click)="goToDay(0)">
+            <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+            Back to today
+          </button>
+        }
+        <button
+          hlmBtn
+          variant="outline"
+          size="icon"
+          type="button"
+          aria-label="Previous day"
+          hlmTooltip="Previous day"
+          (click)="goToDay(-1)"
+        >
+          <ng-icon name="lucideChevronLeft" aria-hidden="true" />
+        </button>
+        <app-date-picker
+          align="center"
+          triggerClass="w-44 justify-between px-4"
+          [value]="day()"
+          (valueChange)="setDay($event)"
+          [today]="today()"
+          [ariaLabel]="'Pick a date, ' + dayLabel + ' is shown'"
+        />
+        <button
+          hlmBtn
+          variant="outline"
+          size="icon"
+          type="button"
+          aria-label="Next day"
+          hlmTooltip="Next day"
+          (click)="goToDay(1)"
+        >
+          <ng-icon name="lucideChevronRight" aria-hidden="true" />
+        </button>
+      </div>
+      @if (isToday()) {
+        <a hlmBtn routerLink="/staff/walk-in">
+          <ng-icon name="lucideUser" aria-hidden="true" />
+          Walk-in
+        </a>
+      }
+    </div>
+  </header>
+
+  @if (isToday()) {
+    <app-briefing [day]="day()" />
+  }
+
+  <section
+    class="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6"
+    aria-label="Summary"
+    [attr.aria-busy]="loading()"
+  >
+    <div class="flex flex-col gap-1 rounded-xl border bg-card p-5">
+      <h2 class="font-sans text-sm text-muted-foreground">Bookings</h2>
+      @if (loading()) {
+        <ng-container *ngTemplateOutlet="statSkeleton" />
+      } @else {
+        <p class="font-serif text-3xl leading-9">{{ stats().bookings }}</p>
+        <p class="text-xs leading-4 text-muted-foreground">
+          @if (stats().guests) {
+            {{ stats().guests | plural: 'guest' }}
+          } @else {
+            No guests booked yet
+          }
+        </p>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1 rounded-xl border bg-card p-5">
+      <h2 class="font-sans text-sm text-muted-foreground">Seated now</h2>
+      @if (!isToday()) {
+        <p class="font-serif text-3xl leading-9">—</p>
+        <p class="text-xs leading-4 text-muted-foreground">Only on the day itself</p>
+      } @else if (loading()) {
+        <ng-container *ngTemplateOutlet="statSkeleton" />
+      } @else {
+        <p class="font-serif text-3xl leading-9">{{ stats().seated }}</p>
+        <p class="text-xs leading-4 text-muted-foreground">
+          @if (stats().seated) {
+            {{ stats().seatedGuests | plural: 'guest' }} at
+            {{ stats().seatedTables | plural: 'table' }}
+          } @else {
+            No one is seated
+          }
+        </p>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1 rounded-xl border bg-card p-5">
+      <h2 class="font-sans text-sm text-muted-foreground">Still to come</h2>
+      @if (loading()) {
+        <ng-container *ngTemplateOutlet="statSkeleton" />
+      } @else {
+        <p class="font-serif text-3xl leading-9">{{ stats().toCome }}</p>
+        <p class="text-xs leading-4 text-muted-foreground">
+          @if (stats().nextAt; as nextAt) {
+            Next at {{ nextAt | restaurantDate: 'HH:mm' }}
+          } @else if (stats().bookings) {
+            No more arrivals
+          } @else {
+            Nothing booked yet
+          }
+        </p>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1 rounded-xl border bg-card p-5">
+      <h2 class="font-sans text-sm text-muted-foreground">
+        {{ isToday() ? 'Free tables now' : 'Free tables' }}
+      </h2>
+      @if (loading() || tablesLoading()) {
+        <ng-container *ngTemplateOutlet="statSkeleton" />
+      } @else if (freeTables(); as free) {
+        <p class="font-serif text-3xl leading-9">{{ free.free }} of {{ free.total }}</p>
+        <p class="text-xs leading-4 text-muted-foreground">
+          @if (!isToday()) {
+            All day
+          } @else if (free.until; as until) {
+            Until {{ until | restaurantDate: 'HH:mm' }}
+          } @else {
+            Until closing
+          }
+        </p>
+      } @else {
+        <p class="font-serif text-3xl leading-9">—</p>
+        <p class="text-xs leading-4 text-muted-foreground">
+          {{ tables.error() ? 'The tables couldn’t be loaded' : 'No tables in use' }}
+        </p>
+      }
+    </div>
+  </section>
+
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    @if (loading()) {
+      <div class="flex flex-wrap gap-2" aria-hidden="true">
+        @for (width of [2.75, 5.25, 4.25, 5.5, 4.75, 5.25]; track $index) {
+          <hlm-skeleton class="h-9" [style.width.rem]="width" />
+        }
+      </div>
+    } @else {
+      <hlm-toggle-group
+        type="single"
+        variant="outline"
+        spacing="2"
+        class="flex-wrap"
+        aria-label="Status"
+        [nullable]="false"
+        [value]="status()"
+        (valueChange)="selectStatus($event)"
+      >
+        @for (filter of filters; track filter.value) {
+          <button hlmToggleGroupItem class="px-3" [value]="filter.value">
+            {{ filter.label }} {{ counts()[filter.value] }}
+          </button>
+        }
+      </hlm-toggle-group>
+    }
+
+    <div class="relative w-full sm:w-80">
+      <ng-icon
+        name="lucideSearch"
+        size="16"
+        class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <input
+        hlmInput
+        type="search"
+        class="w-full pl-9"
+        placeholder="Name, phone or code"
+        aria-label="Search bookings by name, phone or code"
+        [value]="search()"
+        (input)="onSearch($event)"
+      />
+    </div>
+  </div>
+
+  <div class="overflow-x-auto rounded-xl border bg-card">
+    <table class="w-full min-w-[60rem] table-fixed text-sm">
+      <colgroup>
+        <col class="w-[8.5rem]" />
+        <col />
+        <col class="w-24" />
+        <col class="w-[6.625rem]" />
+        <col />
+        <col class="w-[9.125rem]" />
+        <col class="w-[10rem]" />
+      </colgroup>
+      <thead class="bg-muted">
+        <tr
+          class="text-left text-xs leading-4 font-semibold tracking-[0.1em] text-muted-foreground uppercase"
+        >
+          <th scope="col" class="py-2 pr-4 pl-6 font-semibold">Time</th>
+          <th scope="col" class="py-2 pr-4 font-semibold">Guest</th>
+          <th scope="col" class="py-2 pr-4 font-semibold">Guests</th>
+          <th scope="col" class="py-2 pr-4 font-semibold">Table</th>
+          <th scope="col" class="py-2 pr-4 font-semibold">Notes</th>
+          <th scope="col" class="py-2 pr-4 font-semibold">Status</th>
+          <th scope="col" class="py-2 pr-6"><span class="sr-only">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (b of rows(); track b.id) {
+          <tr
+            class="border-t hover:bg-table-free/50 data-menu-open:bg-table-free/50"
+            [attr.data-menu-open]="menuFor() === b.id ? '' : null"
+          >
+            <td class="py-3 pr-4 pl-6 font-medium whitespace-nowrap">
+              {{ b.startsAt | restaurantDate: 'HH:mm' }} – {{ b.endsAt | restaurantDate: 'HH:mm' }}
+            </td>
+            <td class="py-3 pr-4">
+              <p class="truncate font-medium">{{ b.guestName }}</p>
+              <p class="truncate text-xs leading-4 text-muted-foreground">{{ guestLine(b) }}</p>
+            </td>
+            <td class="py-3 pr-4">{{ b.guests }}</td>
+            <td class="py-3 pr-4">T{{ b.tableNumber }}</td>
+            <td class="py-3 pr-4 text-muted-foreground">{{ notes(b) }}</td>
+            <td class="py-3 pr-4"><app-status-badge [status]="b.status" /></td>
+            <td class="py-3 pr-6">
+              <div class="flex items-center justify-end gap-2">
+                @for (a of rowActions(b); track a.action) {
+                  <button
+                    hlmBtn
+                    size="icon"
+                    type="button"
+                    [variant]="a.variant"
+                    [hlmTooltip]="a.tooltip"
+                    [attr.aria-label]="a.label(b.guestName)"
+                    [disabled]="pending() === b.id"
+                    (click)="run(b, a.action)"
+                  >
+                    <ng-icon [name]="a.icon" aria-hidden="true" />
+                  </button>
+                }
+                <button
+                  hlmBtn
+                  variant="ghost"
+                  size="icon"
+                  type="button"
+                  [attr.aria-label]="'More actions for ' + b.guestName"
+                  [hlmDropdownMenuTrigger]="menu"
+                  [hlmDropdownMenuTriggerData]="{ $implicit: b }"
+                  (hlmDropdownMenuOpened)="menuFor.set(b.id)"
+                  (hlmDropdownMenuClosed)="menuFor.set(null)"
+                  align="end"
+                >
+                  <ng-icon name="lucideEllipsis" aria-hidden="true" />
+                </button>
+              </div>
+            </td>
+          </tr>
+        } @empty {
+          @if (loading()) {
+            @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+              <tr class="border-t" aria-hidden="true">
+                <td class="py-5 pr-4 pl-6"><hlm-skeleton class="h-3.5 w-22" /></td>
+                <td class="py-4 pr-4">
+                  <hlm-skeleton class="h-3.5 w-35" />
+                  <hlm-skeleton class="mt-1.5 h-2.5 w-25" />
+                </td>
+                <td class="py-5 pr-4"><hlm-skeleton class="h-3.5 w-6" /></td>
+                <td class="py-5 pr-4"><hlm-skeleton class="h-3.5 w-8" /></td>
+                <td class="py-5 pr-4"><hlm-skeleton class="h-3.5 w-full" /></td>
+                <td class="py-5 pr-4"><hlm-skeleton class="h-5 w-20 rounded-full" /></td>
+                <td class="py-3 pr-6">
+                  <hlm-skeleton class="ml-auto size-8 rounded-full" />
+                </td>
+              </tr>
+            }
+          } @else {
+            <tr class="border-t">
+              <td colspan="7">
+                @if (bookings.error()) {
+                  <app-empty-state
+                    icon="lucideCircleAlert"
+                    heading="The bookings couldn’t be loaded"
+                  >
+                    <span description>Check your connection and try again.</span>
+                    <button hlmBtn variant="outline" type="button" (click)="bookings.reload()">
+                      Try again
+                    </button>
+                  </app-empty-state>
+                } @else if (counts().All) {
+                  <app-empty-state icon="lucideSearchX" heading="No bookings match">
+                    <span description>Try another name, phone or code, or show every status.</span>
+                    <button hlmBtn variant="outline" type="button" (click)="clearFilters()">
+                      Clear search and filter
+                    </button>
+                  </app-empty-state>
+                } @else {
+                  <app-empty-state
+                    icon="lucideCalendarX"
+                    [heading]="isToday() ? 'No bookings today' : 'No bookings on ' + dayLabel"
+                  >
+                    <span description>
+                      @if (restaurant.settings.value()?.maxDaysAhead; as days) {
+                        Guests can book online up to {{ days }} days ahead.
+                      }
+                      New bookings show up here.
+                    </span>
+                    @if (!isToday()) {
+                      <button hlmBtn variant="outline" type="button" (click)="goToDay(0)">
+                        <ng-icon name="lucideArrowLeft" aria-hidden="true" />
+                        Back to today
+                      </button>
+                    }
+                  </app-empty-state>
+                }
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<ng-template #statSkeleton>
+  <div class="flex flex-col gap-2 py-1" aria-hidden="true">
+    <hlm-skeleton class="h-7 w-10" />
+    <hlm-skeleton class="h-2.5 w-20" />
+  </div>
+</ng-template>
+
+<ng-template #menu let-b>
+  <hlm-dropdown-menu class="w-48">
+    @if (b.status === 'Confirmed') {
+      <button hlmDropdownMenuItem type="button" (triggered)="editTarget.set(b)">
+        <ng-icon name="lucidePencil" aria-hidden="true" />
+        Edit booking
+      </button>
+    }
+    <button hlmDropdownMenuItem type="button" (triggered)="copyCode(b)">
+      <ng-icon name="lucideCopy" aria-hidden="true" />
+      Copy code
+    </button>
+    @if (b.status === 'Confirmed') {
+      <hlm-dropdown-menu-separator />
+      <button
+        hlmDropdownMenuItem
+        variant="destructive"
+        type="button"
+        (triggered)="cancelTarget.set(b)"
+      >
+        <ng-icon name="lucideX" aria-hidden="true" />
+        Cancel booking
+      </button>
+    }
+  </hlm-dropdown-menu>
+</ng-template>
+
+<hlm-alert-dialog [state]="cancelTarget() ? 'open' : 'closed'" (closed)="cancelTarget.set(null)">
+  <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+    @if (cancelTarget(); as b) {
+      <hlm-alert-dialog-header>
+        <div hlmAlertDialogMedia>
+          <ng-icon name="lucideX" size="20" class="text-[20px]" aria-hidden="true" />
+        </div>
+        <h2 hlmAlertDialogTitle>Cancel {{ b.guestName }}’s booking?</h2>
+        <p hlmAlertDialogDescription class="text-pretty">
+          {{ isToday() ? 'Today' : (b.startsAt | restaurantDate: 'EEE, d MMM') }},
+          {{ b.startsAt | restaurantDate: 'HH:mm' }} – {{ b.endsAt | restaurantDate: 'HH:mm' }} ·
+          Table {{ b.tableNumber }} · {{ b.guests | plural: 'guest' }}. Table
+          {{ b.tableNumber }} will be free again. This can’t be undone.
+        </p>
+      </hlm-alert-dialog-header>
+      <hlm-alert-dialog-footer>
+        <button hlmAlertDialogCancel variant="outline" type="button">Keep booking</button>
+        <button
+          hlmAlertDialogAction
+          variant="destructive"
+          type="button"
+          [disabled]="pending() === b.id"
+          (click)="confirmCancel(() => ctx.close())"
+        >
+          {{ pending() === b.id ? 'Cancelling…' : 'Cancel booking' }}
+        </button>
+      </hlm-alert-dialog-footer>
+    }
+  </hlm-alert-dialog-content>
+</hlm-alert-dialog>
+
+<hlm-dialog [state]="editTarget() ? 'open' : 'closed'" (closed)="editTarget.set(null)">
+  <hlm-dialog-content
+    *hlmDialogPortal="let ctx"
+    class="block bg-card shadow-lg ring-border sm:max-w-[32.5rem]"
+    [showCloseButton]="false"
+  >
+    @if (editTarget(); as b) {
+      <app-edit-booking-form [booking]="b" (done)="bookings.reload(); ctx.close()" />
+    }
+  </hlm-dialog-content>
+</hlm-dialog>

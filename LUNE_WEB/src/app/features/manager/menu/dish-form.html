@@ -1,0 +1,273 @@
+<form
+  class="flex flex-col gap-4 rounded-xl border bg-card p-6 shadow-xs"
+  aria-labelledby="dish-form-heading"
+  [formRoot]="dishForm"
+>
+  <div class="flex flex-col gap-1">
+    <h2 id="dish-form-heading" class="font-serif text-xl leading-7 font-medium">
+      {{ dish() ? 'Edit dish' : 'Add dish' }}
+    </h2>
+    <p class="truncate text-sm text-muted-foreground">
+      {{ dish()?.name ?? 'New dishes are on the menu right away.' }}
+    </p>
+  </div>
+
+  @if (problem(); as problem) {
+    <div hlmAlert variant="destructive">
+      <ng-icon name="lucideCircleAlert" aria-hidden="true" />
+      <h3 hlmAlertTitle>The dish couldn’t be saved</h3>
+      <p hlmAlertDescription>{{ problem }}</p>
+    </div>
+  }
+
+  <div
+    class="relative flex h-30 items-center justify-center overflow-hidden rounded-lg bg-muted data-failed:border data-failed:border-dashed data-failed:border-destructive"
+    [attr.data-failed]="imageFailed() ? '' : null"
+  >
+    @if (imageFailed()) {
+      <span
+        class="absolute top-2 left-2 rounded-full bg-card px-2 py-0.5 text-xs leading-4 font-medium"
+      >
+        Preview
+      </span>
+      <div class="flex flex-col items-center gap-1.5 text-xs leading-4 text-muted-foreground">
+        <ng-icon name="lucideImage" size="20" aria-hidden="true" />
+        Can’t load this image
+      </div>
+    } @else {
+      <ng-icon name="lucideUtensils" size="24" class="text-brass" aria-hidden="true" />
+    }
+    @if (showImage()) {
+      <img
+        [ngSrc]="dishForm.imageUrl().value()"
+        alt=""
+        fill
+        sizes="22rem"
+        class="object-cover"
+        (error)="imageFailed.set(true); dishForm.imageUrl().markAsTouched()"
+      />
+    }
+  </div>
+
+  <div class="flex flex-col gap-2">
+    <label hlmLabel for="dish-image">Image URL</label>
+    <div class="relative">
+      <ng-icon
+        name="lucideLink"
+        size="16"
+        class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
+      />
+      <input
+        hlmInput
+        id="dish-image"
+        type="url"
+        class="w-full pl-9"
+        placeholder="https://images.example.com/duck-confit.jpg"
+        aria-describedby="dish-image-error"
+        [forceInvalid]="dishForm.imageUrl().touched() && dishForm.imageUrl().invalid()"
+        [formField]="dishForm.imageUrl"
+      />
+    </div>
+    <app-field-error [field]="dishForm.imageUrl" id="dish-image-error" />
+  </div>
+
+  <div class="flex flex-col gap-2">
+    <label hlmLabel for="dish-name">Name</label>
+    <input
+      #nameInput
+      hlmInput
+      id="dish-name"
+      type="text"
+      placeholder="Duck Confit"
+      aria-describedby="dish-name-error"
+      [forceInvalid]="dishForm.name().touched() && dishForm.name().invalid()"
+      [formField]="dishForm.name"
+    />
+    <app-field-error [field]="dishForm.name" id="dish-name-error" />
+  </div>
+
+  <div class="grid grid-cols-2 gap-3">
+    <div class="flex flex-col gap-2">
+      <label hlmLabel for="dish-price">Price ($)</label>
+      <input
+        hlmInput
+        id="dish-price"
+        type="number"
+        inputmode="decimal"
+        step="0.01"
+        placeholder="54.00"
+        aria-describedby="dish-price-error"
+        [forceInvalid]="dishForm.price().touched() && dishForm.price().invalid()"
+        [formField]="dishForm.price"
+      />
+      <app-field-error [field]="dishForm.price" id="dish-price-error" />
+    </div>
+
+    <div class="flex min-w-0 flex-col gap-2">
+      <label hlmLabel for="dish-category">Category</label>
+      <hlm-select
+        class="**:data-[slot=select-trigger]:h-10 **:data-[slot=select-trigger]:px-3"
+        [value]="dishForm.categoryId().value()"
+        [itemToString]="categoryLabel"
+        (valueChange)="setCategory($event)"
+      >
+        <hlm-select-trigger
+          class="w-full"
+          buttonId="dish-category"
+          [class.border-destructive]="
+            dishForm.categoryId().touched() && dishForm.categoryId().invalid()
+          "
+        >
+          <hlm-select-value placeholder="Choose" />
+        </hlm-select-trigger>
+        <hlm-select-content *hlmSelectPortal class="max-h-72">
+          @for (category of categories(); track category.id) {
+            <hlm-select-item [value]="category.id">{{ category.name }}</hlm-select-item>
+          }
+        </hlm-select-content>
+      </hlm-select>
+      @if (dishForm.categoryId().touched() && dishForm.categoryId().invalid()) {
+        <p class="text-xs leading-4 text-destructive">
+          {{ dishForm.categoryId().errors()[0].message }}
+        </p>
+      }
+    </div>
+  </div>
+
+  <div class="flex flex-col gap-2">
+    <label hlmLabel for="dish-description">Description</label>
+    <textarea
+      hlmTextarea
+      id="dish-description"
+      rows="3"
+      class="min-h-22"
+      [class.bg-muted]="aiState() === 'writing'"
+      [placeholder]="
+        aiState() === 'writing'
+          ? 'Writing a description…'
+          : 'Crisp duck leg with garlic potatoes and a green salad.'
+      "
+      aria-describedby="dish-description-error dish-description-ai"
+      [attr.aria-busy]="aiState() === 'writing'"
+      [forceInvalid]="dishForm.description().touched() && dishForm.description().invalid()"
+      [formField]="dishForm.description"
+    ></textarea>
+    <app-field-error [field]="dishForm.description" id="dish-description-error" />
+
+    <div id="dish-description-ai" class="flex flex-col gap-2">
+      @switch (aiState()) {
+        @case ('writing') {
+          <p
+            class="flex h-6 items-center gap-1.5 text-xs leading-4 text-muted-foreground"
+            role="status"
+          >
+            <ng-icon name="lucideLoaderCircle" class="animate-spin" aria-hidden="true" />
+            Writing…
+          </p>
+        }
+        @case ('draft') {
+          <div class="flex items-center gap-2">
+            <app-ai-label text="AI draft · check it" />
+            <button hlmBtn variant="ghost" size="xs" type="button" (click)="writeWithAi()">
+              <ng-icon name="lucideRefreshCw" aria-hidden="true" />
+              Try again
+            </button>
+          </div>
+        }
+        @default {
+          @if (aiState() === 'error') {
+            <div
+              class="flex gap-2 rounded-lg border border-destructive px-3 py-2.5 text-destructive"
+              role="alert"
+            >
+              <ng-icon name="lucideCircleAlert" class="mt-0.5 shrink-0" aria-hidden="true" />
+              <div class="text-xs leading-4">
+                <p class="font-medium">Couldn’t write a description</p>
+                <p>Write your own, or try again in a minute.</p>
+              </div>
+            </div>
+          } @else if (!dishForm.description().value()) {
+            <p class="text-xs leading-4 text-muted-foreground">
+              AI uses the name, category, diet and allergens.
+            </p>
+          }
+          <button
+            hlmBtn
+            variant="outline"
+            size="xs"
+            type="button"
+            class="self-start"
+            (click)="writeWithAi()"
+          >
+            <ng-icon name="lucideSparkles" class="text-brass" aria-hidden="true" />
+            Write with AI
+          </button>
+        }
+      }
+    </div>
+  </div>
+
+  <fieldset class="flex flex-col gap-2">
+    <legend class="mb-2 text-sm leading-5 font-medium">Diet</legend>
+    <div class="flex flex-wrap gap-4">
+      <div class="flex items-center gap-2">
+        <hlm-switch
+          inputId="dish-vegetarian"
+          [checked]="dishForm.isVegetarian().value()"
+          (checkedChange)="setVegetarian($event)"
+        />
+        <label hlmLabel for="dish-vegetarian">Vegetarian</label>
+      </div>
+      <div class="flex items-center gap-2">
+        <hlm-switch
+          inputId="dish-vegan"
+          [checked]="dishForm.isVegan().value()"
+          (checkedChange)="setVegan($event)"
+        />
+        <label hlmLabel for="dish-vegan">Vegan</label>
+      </div>
+    </div>
+    @if (dishForm.isVegetarian().invalid()) {
+      <p class="text-xs leading-4 text-destructive">
+        {{ dishForm.isVegetarian().errors()[0].message }}
+      </p>
+    }
+  </fieldset>
+
+  <div class="flex flex-col gap-2">
+    <span id="dish-allergens-label" class="text-sm leading-5 font-medium">Allergens</span>
+    <hlm-toggle-group
+      type="multiple"
+      variant="outline"
+      spacing="2"
+      class="w-full flex-wrap"
+      aria-labelledby="dish-allergens-label"
+      [value]="dishForm.allergenIds().value()"
+      (valueChange)="setAllergens($event)"
+    >
+      @for (allergen of allergens(); track allergen.id) {
+        <button hlmToggleGroupItem class="px-3" [value]="allergen.id">{{ allergen.name }}</button>
+      }
+    </hlm-toggle-group>
+  </div>
+
+  @if (dish()) {
+    <div class="flex items-center gap-2">
+      <hlm-switch
+        inputId="dish-available"
+        [checked]="dishForm.isAvailable().value()"
+        (checkedChange)="setAvailable($event)"
+      />
+      <label hlmLabel for="dish-available">Available today</label>
+    </div>
+  }
+
+  <div class="flex justify-end gap-2">
+    <button hlmBtn variant="ghost" type="button" (click)="cancel()">Cancel</button>
+    <button hlmBtn type="submit" [disabled]="dishForm().submitting()">
+      <ng-icon name="lucideCheck" aria-hidden="true" />
+      {{ dishForm().submitting() ? 'Saving…' : dish() ? 'Save dish' : 'Add dish' }}
+    </button>
+  </div>
+</form>

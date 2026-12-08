@@ -1,0 +1,70 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideInfo } from '@ng-icons/lucide';
+import { HlmAlertImports } from '@spartan-ng/helm/alert';
+import { hhmm } from '@core/time/time-zone';
+import type { FloorPlanSpot } from '@shared/floor-plan/floor-plan';
+import { RoomLegend } from '../room-legend';
+import { RoomNow, type TableNow, spotBase } from '../room-now';
+import { RoomPanel } from '../room-panel';
+import { TableDetails } from './table-details';
+import { RestaurantDatePipe } from '@core/time/restaurant-date';
+
+@Component({
+  selector: 'app-tables',
+  imports: [RestaurantDatePipe, NgIcon, HlmAlertImports, RoomLegend, RoomPanel, TableDetails],
+  providers: [RoomNow, provideIcons({ lucideInfo })],
+  templateUrl: './tables.html',
+})
+export default class Tables {
+  protected readonly room = inject(RoomNow);
+
+  protected readonly selectedId = signal<string | null>(null);
+  protected readonly selected = computed(
+    () => this.room.rows().find((row) => row.table.id === this.selectedId()) ?? null,
+  );
+
+  protected readonly spots = computed(() =>
+    this.room.rows().map((row) => toSpot(row, this.room.timeZone())),
+  );
+
+  protected readonly summary = computed(() => {
+    const rows = this.room.rows().filter((row) => row.table.isActive);
+    const seated = rows.filter((row) => row.seated).length;
+    const booked = rows.filter((row) => !row.seated && row.upcoming).length;
+    return { seated, booked, free: rows.length - seated - booked };
+  });
+}
+
+function toSpot({ table, seated, upcoming, next }: TableNow, timeZone: string): FloorPlanSpot {
+  const base = { ...spotBase(table), pickable: true };
+  if (!table.isActive) {
+    return {
+      ...base,
+      look: 'unavailable',
+      state: 'closed',
+      tag: { text: 'Closed', tone: 'muted' },
+    };
+  }
+  if (seated) {
+    return {
+      ...base,
+      look: 'seated',
+      state: 'seated',
+      tag: { text: `till ${hhmm(seated.endsAt, timeZone)}`, tone: 'seated' },
+    };
+  }
+  if (upcoming) {
+    return {
+      ...base,
+      look: 'upcoming',
+      state: `booked for ${upcoming.guests}`,
+      tag: { text: `${hhmm(upcoming.startsAt, timeZone)} · ${upcoming.guests}`, tone: 'upcoming' },
+    };
+  }
+  return {
+    ...base,
+    look: 'free',
+    state: next ? `free until ${hhmm(next.startsAt, timeZone)}` : 'free for the rest of the day',
+  };
+}

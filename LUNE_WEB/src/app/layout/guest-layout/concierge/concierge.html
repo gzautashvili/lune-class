@@ -1,0 +1,154 @@
+@if (!chat.isOpen()) {
+  <button
+    #launcher
+    hlmBtn
+    type="button"
+    class="fixed right-4 bottom-4 z-40 h-11 rounded-full px-5 shadow-lg md:right-8 md:bottom-8"
+    aria-haspopup="dialog"
+    (click)="open()"
+  >
+    <ng-icon name="lucideMoon" class="text-brass" aria-hidden="true" />
+    Ask Lune
+  </button>
+} @else {
+  <div
+    class="fixed inset-0 z-40 bg-foreground/40 md:hidden"
+    aria-hidden="true"
+    (click)="close()"
+  ></div>
+
+  <section
+    role="dialog"
+    aria-labelledby="concierge-title"
+    aria-describedby="concierge-subtitle"
+    class="fixed inset-x-0 top-10 bottom-0 z-50 flex flex-col overflow-hidden rounded-t-xl border bg-background shadow-xl md:top-auto md:right-8 md:bottom-8 md:left-auto md:h-[min(40rem,calc(100dvh-6rem))] md:w-[24rem] md:rounded-xl"
+  >
+    <header class="flex items-center gap-3 border-b bg-card py-3 pr-2 pl-4">
+      <app-moon-avatar size="lg" />
+      <div class="min-w-0 flex-1">
+        <h2 id="concierge-title" class="font-serif text-lg leading-6">Lune concierge</h2>
+        <p id="concierge-subtitle" class="text-xs leading-4 text-muted-foreground">
+          AI assistant · answers can be wrong
+          @if (chat.isDemo()) {
+            · <span class="font-medium text-wine">preview</span>
+          }
+        </p>
+      </div>
+      <button hlmBtn variant="ghost" size="icon-sm" type="button" (click)="close()">
+        <ng-icon name="lucideX" aria-hidden="true" />
+        <span class="sr-only">Close the concierge</span>
+      </button>
+    </header>
+
+    <div
+      #log
+      role="log"
+      aria-live="polite"
+      aria-label="Conversation"
+      class="flex flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4"
+    >
+      <div class="flex items-start gap-2">
+        <app-moon-avatar class="mt-1" />
+        <p class="max-w-[85%] rounded-lg border bg-card px-3 py-2 text-sm leading-5">
+          Bonsoir! I’m Lune’s concierge. Ask me about the menu, opening hours or a free table.
+        </p>
+      </div>
+
+      @if (!chat.messages().length) {
+        <div class="flex flex-wrap gap-2 pl-8" role="group" aria-label="Suggestions">
+          @for (suggestion of suggestions; track suggestion) {
+            <button
+              hlmBtn
+              variant="outline"
+              size="xs"
+              class="rounded-full px-3"
+              type="button"
+              (click)="ask(suggestion)"
+            >
+              {{ suggestion }}
+            </button>
+          }
+        </div>
+      }
+
+      @for (message of chat.messages(); track message.id) {
+        @if (message.role === 'guest') {
+          <p
+            class="max-w-[85%] self-end rounded-lg bg-primary px-3 py-2 text-sm leading-5 whitespace-pre-line text-primary-foreground"
+          >
+            <span class="sr-only">You: </span>{{ message.text }}
+          </p>
+        } @else if (message.state === 'error') {
+          <div class="flex flex-col items-start gap-2" role="alert">
+            <div
+              class="flex w-full gap-2 rounded-lg border border-destructive bg-card px-3 py-2.5 text-destructive"
+            >
+              <ng-icon name="lucideCircleAlert" class="mt-0.5 shrink-0" aria-hidden="true" />
+              <div class="text-xs leading-4">
+                <p class="font-semibold">Lune can’t answer right now</p>
+                <p>{{ retryHint() }}</p>
+              </div>
+            </div>
+            <button hlmBtn variant="outline" size="sm" type="button" (click)="chat.retry()">
+              Try again
+            </button>
+          </div>
+        } @else {
+          <div class="flex items-start gap-2">
+            <app-moon-avatar class="mt-1" />
+            <div class="flex max-w-[85%] min-w-0 flex-1 flex-col gap-2">
+              <span class="sr-only">Lune: </span>
+              @if (message.text) {
+                <p
+                  class="self-start rounded-lg border bg-card px-3 py-2 text-sm leading-5 whitespace-pre-line"
+                >
+                  {{ message.text }}
+                </p>
+              } @else {
+                <p
+                  class="flex h-9 items-center gap-1 self-start rounded-lg border bg-card px-3"
+                  aria-label="Lune is thinking"
+                >
+                  @for (dot of [0, 1, 2]; track dot) {
+                    <span
+                      class="size-1.5 animate-bounce rounded-full bg-muted-foreground"
+                      [style.animation-delay.ms]="dot * 150"
+                      aria-hidden="true"
+                    ></span>
+                  }
+                </p>
+              }
+              @if (message.attachment; as attachment) {
+                <app-chat-attachment [attachment]="attachment" (act)="onAction($event)" />
+              }
+            </div>
+          </div>
+        }
+      }
+    </div>
+
+    <form class="flex flex-col gap-2 border-t bg-card p-3" (submit)="submit($event)">
+      <div class="flex items-end gap-2">
+        <label for="concierge-input" class="sr-only">Your question</label>
+        <textarea
+          #input
+          id="concierge-input"
+          rows="1"
+          maxlength="500"
+          placeholder="Ask about the menu, tables or hours…"
+          class="field-sizing-content max-h-28 min-h-10 flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-sm leading-5 outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          [value]="draft()"
+          (input)="draft.set(input.value)"
+          (keydown)="onKeydown($event)"
+        ></textarea>
+        <button hlmBtn size="icon" type="submit" [disabled]="!draft().trim() || chat.busy()">
+          <ng-icon name="lucideSendHorizontal" aria-hidden="true" />
+          <span class="sr-only">Send</span>
+        </button>
+      </div>
+      <p class="text-[0.6875rem] leading-4 text-muted-foreground">
+        Lune concierge is an AI and can make mistakes. Your booking page is always right.
+      </p>
+    </form>
+  </section>
+}

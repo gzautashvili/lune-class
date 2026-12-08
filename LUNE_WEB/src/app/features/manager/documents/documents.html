@@ -1,0 +1,226 @@
+<div class="flex flex-col gap-6">
+  <header class="flex flex-col gap-1">
+    <h1 class="text-3xl leading-9">Documents</h1>
+    <p class="text-sm text-muted-foreground">
+      The concierge answers guests from these documents. Only PDF, up to 10 MB.
+    </p>
+  </header>
+
+  <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div class="flex min-w-0 flex-col gap-4">
+      <div
+        class="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-card px-6 py-8 text-center transition-colors"
+        [class.border-primary]="dragging()"
+        [class.bg-accent]="dragging()"
+        (dragover)="$event.preventDefault(); dragging.set(true)"
+        (dragleave)="dragging.set(false)"
+        (drop)="onDrop($event)"
+      >
+        <ng-icon
+          [name]="uploading() ? 'lucideLoaderCircle' : 'lucideUpload'"
+          size="20"
+          class="text-brass"
+          [class.animate-spin]="uploading()"
+          aria-hidden="true"
+        />
+        <div class="flex flex-col gap-1">
+          <p class="text-sm leading-5 font-medium">Drop a PDF here, or choose a file</p>
+          <p class="text-xs leading-4 text-muted-foreground">
+            House rules, wine list, events, policies. Only Lune’s own documents.
+          </p>
+        </div>
+        <input
+          #fileInput
+          type="file"
+          accept="application/pdf,.pdf"
+          class="sr-only"
+          id="document-file"
+          tabindex="-1"
+          (change)="onPick(fileInput)"
+        />
+        <button
+          hlmBtn
+          variant="outline"
+          size="sm"
+          type="button"
+          [disabled]="uploading()"
+          (click)="fileInput.click()"
+        >
+          {{ uploading() ? 'Uploading…' : 'Choose a file' }}
+        </button>
+      </div>
+
+      @if (rejected(); as file) {
+        <div
+          class="flex gap-2 rounded-lg border border-destructive bg-card px-4 py-3 text-destructive"
+          role="alert"
+        >
+          <ng-icon name="lucideCircleAlert" class="mt-0.5 shrink-0" aria-hidden="true" />
+          <div class="min-w-0 flex-1 text-sm leading-5">
+            <p class="font-medium">{{ file.name }} wasn’t uploaded</p>
+            <p>{{ file.reason }}</p>
+          </div>
+          <button
+            hlmBtn
+            variant="ghost"
+            size="icon-xs"
+            type="button"
+            class="text-destructive"
+            (click)="rejected.set(null)"
+          >
+            <ng-icon name="lucideX" aria-hidden="true" />
+            <span class="sr-only">Dismiss</span>
+          </button>
+        </div>
+      }
+
+      @if (!enabled || documents.value()?.length === 0) {
+        <div class="rounded-xl border bg-card">
+          <app-empty-state icon="lucideSearchX" heading="No documents yet">
+            <span description>
+              Upload your house rules or wine list. Until then the concierge only knows the menu,
+              hours and tables.
+            </span>
+          </app-empty-state>
+        </div>
+      } @else if (documents.error()) {
+        <div class="flex flex-col items-start gap-3 rounded-xl border bg-card p-6">
+          <p class="text-sm">The documents couldn’t be loaded.</p>
+          <button hlmBtn variant="outline" type="button" (click)="documents.reload()">
+            Try again
+          </button>
+        </div>
+      } @else if (documents.value(); as list) {
+        <ul class="divide-y overflow-hidden rounded-xl border bg-card" aria-label="Documents">
+          @for (document of list; track document.id) {
+            <li class="flex items-center gap-3 px-4 py-3">
+              <span
+                class="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-brass"
+                aria-hidden="true"
+              >
+                <ng-icon name="lucideFileText" size="16" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm leading-5 font-medium">{{ document.fileName }}</p>
+                <p class="text-xs leading-4 text-muted-foreground">
+                  {{ document.pages | plural: 'page' }}
+                  @if (document.parts) {
+                    · {{ document.parts | plural: 'part' }}
+                  }
+                  · updated {{ document.updatedAt | restaurantDate: 'd MMM' }}
+                </p>
+              </div>
+              @switch (document.status) {
+                @case ('Ready') {
+                  <span class="rounded-full bg-muted px-2 py-0.5 text-xs leading-4 font-medium">
+                    Ready
+                  </span>
+                }
+                @case ('Reading') {
+                  <span
+                    class="rounded-full border px-2 py-0.5 text-xs leading-4 font-medium"
+                    role="status"
+                  >
+                    Reading… {{ document.progress ?? 0 | number: '1.0-0' }}%
+                  </span>
+                }
+                @default {
+                  <span
+                    class="rounded-full border border-destructive px-2 py-0.5 text-xs leading-4 font-medium text-destructive"
+                  >
+                    Couldn’t read
+                  </span>
+                }
+              }
+              <button
+                hlmBtn
+                variant="ghost"
+                size="icon-sm"
+                type="button"
+                [hlmTooltip]="'Remove ' + document.fileName"
+                (click)="remove(document)"
+              >
+                <ng-icon name="lucideX" aria-hidden="true" />
+                <span class="sr-only">Remove {{ document.fileName }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <div class="flex flex-col gap-3 rounded-xl border bg-card p-4" aria-hidden="true">
+          @for (row of [1, 2, 3]; track row) {
+            <hlm-skeleton class="h-9 w-full" />
+          }
+        </div>
+      }
+    </div>
+
+    <section class="flex flex-col gap-4 rounded-xl border bg-card p-5" aria-labelledby="try-title">
+      <div class="flex flex-col gap-1">
+        <h2 id="try-title" class="text-xl leading-7">Try a question</h2>
+        <p class="text-xs leading-4 text-muted-foreground">
+          Ask like a guest. You see the answer and the parts it used.
+        </p>
+      </div>
+
+      <form class="flex items-center gap-2" (submit)="ask($event)">
+        <label for="try-question" class="sr-only">Question</label>
+        <input
+          #questionInput
+          hlmInput
+          id="try-question"
+          class="flex-1"
+          placeholder="Can I bring my own wine?"
+          autocomplete="off"
+          [value]="question()"
+          (input)="question.set(questionInput.value)"
+        />
+        <button hlmBtn size="icon" type="submit" [disabled]="!question().trim() || asking()">
+          <ng-icon
+            [name]="asking() ? 'lucideLoaderCircle' : 'lucideSendHorizontal'"
+            [class.animate-spin]="asking()"
+            aria-hidden="true"
+          />
+          <span class="sr-only">Ask</span>
+        </button>
+      </form>
+
+      <div aria-live="polite" class="flex flex-col gap-3">
+        @if (askFailed()) {
+          <p class="text-sm leading-5 text-destructive">
+            AI is not answering right now. Try again in a minute.
+          </p>
+        } @else if (answer(); as result) {
+          <p class="text-sm leading-5">
+            {{ result.answer ?? 'This is not in the documents, so the concierge won’t guess.' }}
+          </p>
+          @if (result.sources.length) {
+            <ul class="flex flex-wrap gap-1.5" aria-label="Sources">
+              @for (source of result.sources; track $index) {
+                <li
+                  class="inline-flex h-6 items-center gap-1 rounded-md border bg-muted px-2 text-xs leading-4 text-muted-foreground"
+                >
+                  <ng-icon name="lucideFileText" size="12" aria-hidden="true" />
+                  {{ source.document }} · page {{ source.page }}
+                </li>
+              }
+            </ul>
+            @if (result.sources[0].quote; as quote) {
+              <figure class="flex flex-col gap-1 rounded-lg bg-muted p-3">
+                <figcaption
+                  class="text-[0.6875rem] leading-4 font-semibold tracking-[0.1em] text-muted-foreground uppercase"
+                >
+                  {{ result.sources[0].document }} · page {{ result.sources[0].page }}
+                  @if (result.sources[0].score !== null && result.sources[0].score !== undefined) {
+                    · match {{ result.sources[0].score | number: '1.2-2' }}
+                  }
+                </figcaption>
+                <blockquote class="text-xs leading-4">“{{ quote }}”</blockquote>
+              </figure>
+            }
+          }
+        }
+      </div>
+    </section>
+  </div>
+</div>

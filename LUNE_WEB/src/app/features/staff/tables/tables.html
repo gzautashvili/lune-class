@@ -1,0 +1,33 @@
+<div class="flex flex-col gap-6">
+  <header class="flex flex-col gap-1">
+    <h1 class="text-3xl leading-9">Tables</h1>
+    <p class="text-sm text-muted-foreground">
+      Now · {{ room.minute() | restaurantDate: 'HH:mm' }} · updates every minute
+      @if (room.loaded()) {
+        · {{ summary().seated }} seated, {{ summary().booked }} booked within
+        {{ room.durationLong() ?? 'the booking time' }}, {{ summary().free }} free
+      }
+    </p>
+  </header>
+
+  <div class="grid grid-cols-12 items-start gap-6">
+    <app-room-panel selection="ring" [spots]="spots()" [(selectedId)]="selectedId">
+      <app-room-legend [duration]="room.durationShort()" />
+
+      <div hlmAlert>
+        <ng-icon name="lucideInfo" aria-hidden="true" />
+        <h3 hlmAlertTitle>Click a table to see its booking</h3>
+        <p hlmAlertDescription>
+          Seated tables show when they end, booked tables show the start time and guests. Free
+          tables can take a walk-in.
+        </p>
+      </div>
+    </app-room-panel>
+
+    <app-table-details
+      class="staff-aside col-span-4"
+      [row]="selected()"
+      (changed)="room.refresh()"
+    />
+  </div>
+</div>

@@ -1,0 +1,273 @@
+<form class="flex flex-col gap-6" [formRoot]="settingsForm">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div class="flex flex-col gap-1">
+      <h1 class="text-3xl leading-9">Restaurant settings</h1>
+      <p class="text-sm text-muted-foreground">New values apply to new bookings and changes</p>
+    </div>
+    <button hlmBtn type="submit" [disabled]="!canSave()">
+      <ng-icon name="lucideCheck" aria-hidden="true" />
+      {{ settingsForm().submitting() ? 'Saving…' : 'Save changes' }}
+    </button>
+  </header>
+
+  @if (problem(); as problem) {
+    <div hlmAlert variant="destructive">
+      <ng-icon name="lucideCircleAlert" aria-hidden="true" />
+      <h2 hlmAlertTitle>The settings couldn’t be saved</h2>
+      <p hlmAlertDescription>{{ problem }}</p>
+    </div>
+  }
+
+  @if (restaurant.settings.error()) {
+    <div hlmAlert variant="destructive">
+      <ng-icon name="lucideCircleAlert" aria-hidden="true" />
+      <h2 hlmAlertTitle>The settings couldn’t be loaded</h2>
+      <p hlmAlertDescription>Reload the page to try again.</p>
+    </div>
+  } @else if (!restaurant.settings.hasValue()) {
+    <div class="h-96 animate-pulse rounded-xl bg-muted" aria-hidden="true"></div>
+  } @else {
+    <div class="grid grid-cols-12 items-start gap-6">
+      <div class="col-span-8 flex flex-col gap-6">
+        <section
+          class="flex flex-col gap-4 rounded-xl border bg-card p-6"
+          aria-labelledby="info-heading"
+        >
+          <div class="flex flex-col gap-1">
+            <h2 id="info-heading" class="font-serif text-xl leading-7 font-medium">Restaurant</h2>
+            <p class="text-sm text-muted-foreground">Shown on the website and the guest pages.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="flex flex-col gap-2">
+              <label hlmLabel for="settings-name">Name</label>
+              <input
+                hlmInput
+                id="settings-name"
+                type="text"
+                placeholder="Lune"
+                aria-describedby="settings-name-error"
+                [forceInvalid]="settingsForm.name().touched() && settingsForm.name().invalid()"
+                [formField]="settingsForm.name"
+              />
+              <app-field-error [field]="settingsForm.name" id="settings-name-error" />
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <label hlmLabel for="settings-phone">Phone</label>
+              <app-phone-input
+                inputId="settings-phone"
+                describedBy="settings-phone-error"
+                [formField]="settingsForm.phone"
+              />
+              <app-field-error [field]="settingsForm.phone" id="settings-phone-error" />
+            </div>
+
+            <div class="col-span-2 flex flex-col gap-2">
+              <label hlmLabel for="settings-address">Address</label>
+              <div class="relative">
+                <ng-icon
+                  name="lucideMapPin"
+                  size="16"
+                  class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <input
+                  hlmInput
+                  id="settings-address"
+                  type="text"
+                  placeholder="14 Kote Afkhazi Street, Tbilisi 0105, Georgia"
+                  class="w-full pl-9"
+                  aria-describedby="settings-address-error"
+                  [forceInvalid]="
+                    settingsForm.address().touched() && settingsForm.address().invalid()
+                  "
+                  [formField]="settingsForm.address"
+                />
+              </div>
+              <app-field-error [field]="settingsForm.address" id="settings-address-error" />
+            </div>
+
+            <div class="col-span-2 flex flex-col gap-2">
+              <label hlmLabel for="settings-email">Email</label>
+              <div class="relative">
+                <ng-icon
+                  name="lucideMail"
+                  size="16"
+                  class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <input
+                  hlmInput
+                  id="settings-email"
+                  type="email"
+                  placeholder="info@lune.ge"
+                  class="w-full pl-9"
+                  aria-describedby="settings-email-error"
+                  [forceInvalid]="settingsForm.email().touched() && settingsForm.email().invalid()"
+                  [formField]="settingsForm.email"
+                />
+              </div>
+              <app-field-error [field]="settingsForm.email" id="settings-email-error" />
+            </div>
+          </div>
+        </section>
+
+        <section
+          class="flex flex-col gap-4 rounded-xl border bg-card p-6"
+          aria-labelledby="hours-heading"
+        >
+          <div class="flex flex-col gap-1">
+            <h2 id="hours-heading" class="font-serif text-xl leading-7 font-medium">
+              Opening hours
+            </h2>
+            <p class="text-sm text-muted-foreground">
+              The same every day, in the restaurant’s time zone.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="col-span-2 flex flex-col gap-2">
+              <label hlmLabel for="settings-time-zone">Time zone</label>
+              <hlm-combobox
+                [value]="settingsForm.timeZoneId().value()"
+                (valueChange)="pickTimeZone($event)"
+                [(search)]="timeZoneSearch"
+                [filter]="matchAll"
+              >
+                <hlm-combobox-trigger
+                  buttonId="settings-time-zone"
+                  [class]="'h-10 w-full justify-between bg-card px-3 font-normal'"
+                  [forceInvalid]="settingsForm.timeZoneId().invalid()"
+                >
+                  <span class="truncate">{{ settingsForm.timeZoneId().value() }}</span>
+                </hlm-combobox-trigger>
+                <hlm-combobox-content *hlmComboboxPortal class="bg-card">
+                  <hlm-combobox-input
+                    placeholder="Search, for example Tbilisi"
+                    [showTrigger]="false"
+                    triggerAriaLabel="Time zones"
+                  >
+                    <ng-icon
+                      name="lucideSearch"
+                      class="order-first ml-2.5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  </hlm-combobox-input>
+                  <hlm-combobox-empty>No time zone found.</hlm-combobox-empty>
+                  <div hlmComboboxList>
+                    @for (zone of timeZoneResults().zones; track zone) {
+                      <hlm-combobox-item [value]="zone">{{ zone }}</hlm-combobox-item>
+                    }
+                  </div>
+                  @if (timeZoneResults().hidden > 0) {
+                    <hlm-combobox-status class="border-t text-xs">
+                      {{ timeZoneResults().hidden }} more, type to narrow the list
+                    </hlm-combobox-status>
+                  }
+                </hlm-combobox-content>
+              </hlm-combobox>
+              @if (settingsForm.timeZoneId().invalid()) {
+                <p class="text-xs leading-4 text-destructive">
+                  {{ settingsForm.timeZoneId().errors()[0].message }}
+                </p>
+              } @else {
+                <p class="text-xs leading-4 text-muted-foreground">
+                  Opening hours, days and every time on the website and in emails use this zone
+                </p>
+              }
+            </div>
+
+            @for (t of timeFields(); track t.key) {
+              @let field = settingsForm[t.key];
+              <div class="flex flex-col gap-2">
+                <label hlmLabel [for]="t.id">{{ t.label }}</label>
+                <hlm-select
+                  class="**:data-[slot=select-trigger]:h-10 **:data-[slot=select-trigger]:px-3"
+                  [value]="field().value()"
+                  (valueChange)="pickTime(t.key, $event)"
+                >
+                  <hlm-select-trigger
+                    class="w-full"
+                    [buttonId]="t.id"
+                    [class.border-destructive]="field().invalid()"
+                  >
+                    <hlm-select-value />
+                  </hlm-select-trigger>
+                  <hlm-select-content *hlmSelectPortal class="max-h-72">
+                    @for (time of times(); track time) {
+                      <hlm-select-item [value]="time">{{ time }}</hlm-select-item>
+                    }
+                  </hlm-select-content>
+                </hlm-select>
+                @if (field().invalid()) {
+                  <p class="text-xs leading-4 text-destructive">
+                    {{ field().errors()[0].message }}
+                  </p>
+                } @else {
+                  <p class="text-xs leading-4 text-muted-foreground">{{ t.hint }}</p>
+                }
+              </div>
+            }
+          </div>
+        </section>
+
+        <section
+          class="flex flex-col gap-4 rounded-xl border bg-card p-6"
+          aria-labelledby="policy-heading"
+        >
+          <h2 id="policy-heading" class="font-serif text-xl leading-7 font-medium">
+            Booking policy
+          </h2>
+          <div class="grid grid-cols-3 gap-4">
+            @for (f of policyFields; track f.key) {
+              @let field = settingsForm[f.key];
+              <div class="flex flex-col gap-2">
+                <label hlmLabel [for]="'settings-' + f.key">{{ f.label }}</label>
+                <input
+                  hlmInput
+                  type="number"
+                  inputmode="numeric"
+                  [id]="'settings-' + f.key"
+                  [attr.aria-describedby]="'settings-' + f.key + '-error'"
+                  [forceInvalid]="field().touched() && field().invalid()"
+                  [formField]="field"
+                />
+                <app-field-error [field]="field" [id]="'settings-' + f.key + '-error'" />
+              </div>
+            }
+          </div>
+        </section>
+      </div>
+
+      <aside class="staff-aside col-span-4 flex flex-col gap-4">
+        <section
+          class="flex flex-col gap-3 rounded-xl border bg-card p-6 shadow-xs"
+          aria-labelledby="preview-heading"
+        >
+          <h2 id="preview-heading" class="font-serif text-xl leading-7 font-medium">
+            What guests see
+          </h2>
+          <ul class="flex flex-col gap-3 text-sm">
+            @for (item of preview(); track item.icon) {
+              <li class="flex items-center gap-3">
+                <ng-icon
+                  [name]="item.icon"
+                  class="shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                {{ item.text }}
+              </li>
+            }
+          </ul>
+        </section>
+
+        <div hlmAlert class="border-status-confirmed text-status-confirmed">
+          <ng-icon name="lucideInfo" aria-hidden="true" />
+          <h2 hlmAlertTitle>Existing bookings keep their times</h2>
+          <p hlmAlertDescription class="text-status-confirmed">
+            A new booking length applies only to new bookings and changes.
+          </p>
+        </div>
+      </aside>
+    </div>
+  }
+</form>
